@@ -146,6 +146,69 @@ const Despacho = () => {
     setMostrarModal(true);
   };
 
+  // Escribir un número y Enter en cualquier parte de la pantalla (sin necesidad de hacer foco en
+  // ningún campo): si coincide con el Nº de pedido de algo cargado en la lista, abre su popup de
+  // detalle, igual que si se hiciera clic en el botón del camión.
+  useEffect(() => {
+    let buffer = '';
+    let bufferTimer = null;
+
+    const limpiarBuffer = () => {
+      buffer = '';
+      if (bufferTimer) clearTimeout(bufferTimer);
+      bufferTimer = null;
+    };
+
+    const handleKeyDown = (e) => {
+      if (mostrarModal || mostrarModalImpresion) return;
+
+      const activo = document.activeElement;
+      const tag = activo?.tagName;
+      // No interferir si se está escribiendo en un campo real (buscador, filtros, etc.) —
+      // el input oculto de la pistola QR sigue con su propio comportamiento de despacho directo.
+      const esCampoDeTexto = (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') && activo !== qrInputRef.current;
+      if (esCampoDeTexto) return;
+
+      if (e.key === 'Enter') {
+        const valor = buffer.trim();
+        limpiarBuffer();
+        if (!valor) return;
+        const npedidoInt = parseInt(valor, 10);
+        if (isNaN(npedidoInt)) return;
+
+        const pedidoEncontrado = pedidos.find((p) => {
+          const n = p.Npedido ?? p.npedido ?? p.Id ?? p.id;
+          return parseInt(n, 10) === npedidoInt;
+        });
+
+        if (pedidoEncontrado) {
+          handleVerDetalle(pedidoEncontrado);
+        } else {
+          Swal.fire({
+            title: 'Pedido no encontrado',
+            text: `No hay ningún pedido Nº ${npedidoInt} en el listado actual.`,
+            icon: 'warning',
+            confirmButtonText: 'Aceptar',
+            confirmButtonColor: '#F34949',
+          });
+        }
+        return;
+      }
+
+      if (/^[0-9]$/.test(e.key)) {
+        buffer += e.key;
+        if (bufferTimer) clearTimeout(bufferTimer);
+        bufferTimer = setTimeout(limpiarBuffer, 3000);
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      limpiarBuffer();
+    };
+  }, [pedidos, mostrarModal, mostrarModalImpresion]);
+
   // Despachar por número de pedido (pistola QR): mismo endpoint que "Despachar" en el popup. Solo si el backend acepta (estado pendiente).
   const handleDespacharPorNpedidoDesdeQR = useCallback(async (valor) => {
     const valorTrim = (valor || '').toString().trim();
@@ -800,7 +863,36 @@ const Despacho = () => {
                   label: 'Fecha',
                   render: (v, row) => {
                     const fechaHora = row.fecha_hora || row.fechaHora || row.fecha || row.Fecha || row.createdate || '';
-                    return formatearFecha(fechaHora);
+                    if (!fechaHora) return '-';
+                    try {
+                      const fecha = new Date(fechaHora);
+                      const dia = String(fecha.getDate()).padStart(2, '0');
+                      const mes = String(fecha.getMonth() + 1).padStart(2, '0');
+                      const año = fecha.getFullYear();
+                      const horas = String(fecha.getHours()).padStart(2, '0');
+                      const minutos = String(fecha.getMinutes()).padStart(2, '0');
+                      return (
+                        <div style={{ textAlign: 'center', lineHeight: '1.3' }}>
+                          <div>{`${dia}/${mes}/${año}`}</div>
+                          <div style={{ color: '#6c757d', fontSize: '0.85em' }}>{`${horas}:${minutos}`}</div>
+                        </div>
+                      );
+                    } catch {
+                      return formatearFecha(fechaHora);
+                    }
+                  },
+                },
+                {
+                  key: 'comentario',
+                  field: 'Comentario',
+                  label: 'Comentario',
+                  render: (v, row) => {
+                    const comentario = row.Comentario || row.comentario || '-';
+                    return (
+                      <div style={{ maxWidth: '220px', whiteSpace: 'normal', wordBreak: 'break-word' }}>
+                        {comentario}
+                      </div>
+                    );
                   },
                 },
                 {
@@ -819,41 +911,8 @@ const Despacho = () => {
                   align: 'center',
                   render: (v, row) => {
                     const estado = row.Estado || row.estado || 'P';
-                    const comentario = row.Comentario || row.comentario || row.user_Pedido?.Comentario || row.user_Pedido?.comentario || row.Comanda?.Comentario || row.Comanda?.comentario || '';
-                    const handleVerComentarios = () => {
-                      const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-                      Swal.fire({
-                        title: 'Comentarios',
-                        html: comentario ? `<p style="text-align: left; white-space: pre-wrap;">${esc(comentario)}</p>` : '<p class="text-muted">Sin comentarios</p>',
-                        icon: comentario ? 'info' : null,
-                        confirmButtonText: 'Cerrar',
-                        confirmButtonColor: '#343a40',
-                        width: '400px',
-                      });
-                    };
                     return (
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.25rem' }}>
-                        {comentario && (
-                          <button
-                            type="button"
-                            className="btn btn-sm"
-                            onClick={handleVerComentarios}
-                            title="Ver comentarios"
-                            style={{
-                              backgroundColor: '#6c757d',
-                              color: 'white',
-                              border: '1px solid #6c757d',
-                              padding: '0.25rem 0.5rem',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              cursor: 'pointer',
-                              borderRadius: '0.25rem',
-                            }}
-                          >
-                            <i className="fa fa-comment"></i>
-                          </button>
-                        )}
                         {(estado === 'P' || estado === 'PT') && (
                           <button
                             className="btn btn-sm"
@@ -877,7 +936,7 @@ const Despacho = () => {
                             <i className="fa fa-truck"></i>
                           </button>
                         )}
-                        {!comentario && (estado !== 'P' && estado !== 'PT') && <span>-</span>}
+                        {estado !== 'P' && estado !== 'PT' && <span>-</span>}
                       </div>
                     );
                   },

@@ -194,13 +194,11 @@ const Navbar = memo(() => {
         {isDesktop && (
         <div className="d-none d-md-flex align-items-center" id="navbarSupportedContent" role="menu" style={{ flexShrink: 0, marginLeft: 'auto', display: 'flex' }}>
         <ul className="navbar-nav d-flex flex-row align-items-center" id="navbar-menu" role="menubar" style={{ margin: 0, listStyle: 'none', flexWrap: 'nowrap' }}>
-          {role !== 'Comensal' && (
-            <li className="nav-item active" role="none">
-              <Link className="nav-link" to="/" aria-label="Ir a inicio" role="menuitem">
-                <i className="fa fa-home mr-2" aria-hidden="true"></i> Inicio
-              </Link>
-            </li>
-          )}
+          <li className="nav-item active" role="none">
+            <Link className="nav-link" to="/" aria-label="Ir a inicio" role="menuitem">
+              <i className="fa fa-home mr-2" aria-hidden="true"></i> Inicio
+            </Link>
+          </li>
 
           {role === 'Cocina' && (
             <>
@@ -456,19 +454,17 @@ const Navbar = memo(() => {
         }}
       >
         <ul className="navbar-nav" style={{ flexDirection: 'column', width: '100%' }}>
-          {role !== 'Comensal' && (
-            <li className="nav-item active" role="none">
-              <Link 
-                className="nav-link" 
-                to="/" 
-                aria-label="Ir a inicio" 
-                role="menuitem"
-                onClick={() => setIsMobileMenuOpen(false)}
-              >
-                <i className="fa fa-home mr-2" aria-hidden="true"></i> Inicio
-              </Link>
-            </li>
-          )}
+          <li className="nav-item active" role="none">
+            <Link
+              className="nav-link"
+              to="/"
+              aria-label="Ir a inicio"
+              role="menuitem"
+              onClick={() => setIsMobileMenuOpen(false)}
+            >
+              <i className="fa fa-home mr-2" aria-hidden="true"></i> Inicio
+            </Link>
+          </li>
 
           {role === 'Cocina' && (
             <>

@@ -3250,7 +3250,7 @@ const MenuDelDia = () => {
               </div>
 
               <div className="row" style={{ marginTop: '1.5rem' }}>
-                <div className="col-md-2">
+                <div className="col-md-3">
                   <div className="form-group" style={{ marginBottom: '0.5rem' }}>
                     <label htmlFor="jerarquiaId" style={{ marginBottom: '0.25rem' }}>
                       Jerarquía {jerarquias.length > 1 && <span style={{ color: '#F34949' }}>*</span>}
@@ -3345,7 +3345,7 @@ const MenuDelDia = () => {
                     )}
                   </div>
                 </div>
-                <div key="col-turno" className="col-md-2">
+                <div key="col-turno" className="col-md-3">
                   <div className="form-group" style={{ marginBottom: '0.5rem' }}>
                     <label htmlFor="turnoId" style={{ marginBottom: '0.25rem' }}>
                       Turno {turnos.length > 1 && <span style={{ color: '#F34949' }}>*</span>}
@@ -3366,12 +3366,12 @@ const MenuDelDia = () => {
                             minHeight: '38px',
                           }}
                         >
-                          <span style={{ color: (vista === 'crear' ? (formData.turnoIds?.length || 0) : (formData.turnoId ? 1 : 0)) > 0 ? '#212529' : '#6c757d' }}>
+                          <span style={{ color: (vista === 'crear' ? (formData.turnoIds?.length || 0) : (formData.turnoId ? 1 : 0)) > 0 ? '#212529' : '#6c757d', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                             {vista === 'crear'
                               ? ((formData.turnoIds?.length || 0) > 0 ? `${formData.turnoIds.length} turno(s) seleccionado(s)` : 'Seleccionar turnos...')
                               : (formData.turnoId ? (turnos.find((t) => String(t.id || t.Id || t.ID) === String(formData.turnoId))?.nombre || turnos.find((t) => String(t.id || t.Id || t.ID) === String(formData.turnoId))?.Nombre || 'Seleccionar turno...') : 'Seleccionar turno...')}
                           </span>
-                          <i className="fa fa-chevron-down" style={{ color: '#6c757d', fontSize: '0.75rem' }} />
+                          <i className="fa fa-chevron-down" style={{ color: '#6c757d', fontSize: '0.75rem', flexShrink: 0, marginLeft: '0.25rem' }} />
                         </div>
                         {(vista === 'crear' ? (formData.turnoIds?.length || 0) : (formData.turnoId ? 1 : 0)) > 0 && vista === 'crear' && (
                           <div style={{ marginTop: '0.25rem', fontSize: '0.8rem', color: '#6c757d' }}>
@@ -3531,7 +3531,7 @@ const MenuDelDia = () => {
                   </div>
                 )}
                 {mostrarCentroCosto && (
-                  <div key="col-centro" className="col-md-3">
+                  <div key="col-centro" className="col-md-2">
                     <div className="form-group" style={{ marginBottom: '0.5rem' }}>
                       <label htmlFor="centroCostoId" style={{ marginBottom: '0.25rem' }}>
                         Centro de costo {centrosDeCosto.length > 1 && <span style={{ color: '#F34949' }}>*</span>}
@@ -3552,12 +3552,12 @@ const MenuDelDia = () => {
                               minHeight: '38px',
                             }}
                           >
-                            <span style={{ color: (formData.centroCostoIds?.length || 0) > 0 ? '#212529' : '#6c757d' }}>
+                            <span style={{ color: (formData.centroCostoIds?.length || 0) > 0 ? '#212529' : '#6c757d', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                               {(formData.centroCostoIds?.length || 0) > 0
                                 ? `${formData.centroCostoIds.length} centro(s) seleccionado(s)`
                                 : 'Seleccionar centros de costo...'}
                             </span>
-                            <i className="fa fa-chevron-down" style={{ color: '#6c757d', fontSize: '0.75rem' }} />
+                            <i className="fa fa-chevron-down" style={{ color: '#6c757d', fontSize: '0.75rem', flexShrink: 0, marginLeft: '0.25rem' }} />
                           </div>
                           {(formData.centroCostoIds?.length || 0) > 0 && (
                             <div style={{ marginTop: '0.25rem', fontSize: '0.8rem', color: '#6c757d' }}>
@@ -3642,12 +3642,12 @@ const MenuDelDia = () => {
                               minHeight: '38px',
                             }}
                           >
-                            <span style={{ color: (formData.plantaIds?.length || 0) > 0 ? '#212529' : '#6c757d' }}>
+                            <span style={{ color: (formData.plantaIds?.length || 0) > 0 ? '#212529' : '#6c757d', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                               {(formData.plantaIds?.length || 0) > 0
                                 ? `${formData.plantaIds.length} planta(s) seleccionada(s)`
                                 : 'Seleccionar plantas...'}
                             </span>
-                            <i className="fa fa-chevron-down" style={{ color: '#6c757d', fontSize: '0.75rem' }} />
+                            <i className="fa fa-chevron-down" style={{ color: '#6c757d', fontSize: '0.75rem', flexShrink: 0, marginLeft: '0.25rem' }} />
                           </div>
                           {(formData.plantaIds?.length || 0) > 0 && (
                             <div style={{ marginTop: '0.25rem', fontSize: '0.8rem', color: '#6c757d' }}>

@@ -1812,12 +1812,12 @@ const Index = () => {
         </div>
       )}
 
-      <section id="gtco-welcome" className="bg-white section-padding" aria-live="polite" style={{ paddingTop: '3rem', marginTop: '1rem' }}>
+      <section id="gtco-welcome" className="bg-white section-padding" aria-live="polite" style={{ paddingTop: '1.5rem', marginTop: 0 }}>
           <div className="container">
             <div className="section-content">
               <div className="row">
                 {/* Bienvenida - Desktop */}
-                <div className="container-fluid mt-4 row ocultar-en-movil" style={{ marginLeft: 0, marginRight: 0, paddingLeft: '1rem', paddingRight: '1rem', marginTop: '2rem' }}>
+                <div className="container-fluid row ocultar-en-movil" style={{ marginLeft: 0, marginRight: 0, paddingLeft: '1rem', paddingRight: '1rem', marginTop: '0.5rem' }}>
                   <div className="col-sm-6 col-12 bienvenida">
                     <h3>
                       Bienvenido {(() => {
@@ -1830,6 +1830,11 @@ const Index = () => {
                     {(usuarioData?.planNutricionalNombre || usuarioData?.PlanNutricionalNombre || user?.planNutricionalNombre || user?.plannutricional) && (
                       <h5 style={{ color: '#6c757d', marginTop: '0.5rem' }}>
                         Plan Nutricional: {usuarioData?.planNutricionalNombre || usuarioData?.PlanNutricionalNombre || user?.planNutricionalNombre || user?.plannutricional || '-'}
+                      </h5>
+                    )}
+                    {(usuarioData?.plantaNombre || usuarioData?.PlantaNombre || user?.plantaNombre || user?.planta) && (
+                      <h5 style={{ color: '#6c757d', marginTop: '0.5rem' }}>
+                        Comedor: {usuarioData?.plantaNombre || usuarioData?.PlantaNombre || user?.plantaNombre || user?.planta || '-'}
                       </h5>
                     )}
                     {(() => {
@@ -1848,7 +1853,7 @@ const Index = () => {
                     })()}
                   </div>
 
-                  <div className="col-sm-6" style={{ paddingLeft: '0.75rem', paddingRight: '0.75rem', display: 'flex', alignItems: 'flex-end', flexWrap: 'nowrap' }}>
+                  <div className="col-sm-6" style={{ paddingLeft: '0.75rem', paddingRight: '0.75rem', paddingTop: '0.5rem', display: 'flex', alignItems: 'center', flexWrap: 'nowrap' }}>
                     {turnos.length > 0 && (
                       <label className="mb-0" htmlFor="turno" style={{ paddingRight: '0.75rem', flexShrink: 0, textAlign: 'right', minWidth: 'fit-content', whiteSpace: 'nowrap' }}>
                         Ver opciones para turno:
@@ -1903,6 +1908,12 @@ const Index = () => {
                       <h5 style={{ color: '#6c757d', marginTop: '0.5rem' }}>
                         <i className="lnr lnr-heart"></i>&nbsp;&nbsp;
                         Plan Nutricional: {usuarioData?.planNutricionalNombre || usuarioData?.PlanNutricionalNombre || user?.planNutricionalNombre || user?.plannutricional || '-'}
+                      </h5>
+                    )}
+                    {(usuarioData?.plantaNombre || usuarioData?.PlantaNombre || user?.plantaNombre || user?.planta) && (
+                      <h5 style={{ color: '#6c757d', marginTop: '0.5rem' }}>
+                        <i className="lnr lnr-home"></i>&nbsp;&nbsp;
+                        Comedor: {usuarioData?.plantaNombre || usuarioData?.PlantaNombre || user?.plantaNombre || user?.planta || '-'}
                       </h5>
                     )}
                     {(() => {
@@ -1976,8 +1987,8 @@ const Index = () => {
                 </div>
 
                 {/* Contenido principal */}
-                <div className="col-12 col-md-8 pt-3 mx-auto">
-                  <h4 className="mt-4 text-smart-primary">Tu próximo pedido reservado</h4>
+                <div className="col-12 col-md-8 pt-1 mx-auto">
+                  <h4 className="mt-2 text-smart-primary">Tu próximo pedido reservado</h4>
 
                   {(() => {
                     // Filtrar pedidos que tienen Estado 'E' (En Aceptación) o 'P' (Pendiente)
@@ -2012,7 +2023,7 @@ const Index = () => {
 
                   {turnoDisponible && (
                     <>
-                      <h4 className="mt-5 mb-0" style={{ color: '#343a40' }}>Menú del día</h4>
+                      <h4 className="mt-3 mb-0" style={{ color: '#343a40' }}>Menú del día</h4>
                       {!isLoading && menuItemsFiltrados.length === 0 && (
                         <div 
                           className="alert mt-3" 
