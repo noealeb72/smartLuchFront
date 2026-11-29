@@ -77,7 +77,8 @@ const Index = () => {
   useEffect(() => {
     if (!mostrarFiltroComedor) return;
     const propioId = usuarioData?.plantaId || user?.plantaId;
-    if (propioId != null) setFiltroComedorId(String(propioId));
+    // Usuario sin comedor (0/null): sin filtro, ve el menú de todos los comedores (cada plato muestra su comedor)
+    if (propioId && Number(propioId) > 0) setFiltroComedorId(String(propioId));
   }, [mostrarFiltroComedor, usuarioData?.plantaId, user?.plantaId]);
 
   // Ref para evitar múltiples llamadas simultáneas
@@ -1080,7 +1081,8 @@ const Index = () => {
       }
 
       // Obtener IDs de planta, centro de costo, proyecto y jerarquía
-      const plantaId = usuarioData?.plantaId || user?.plantaId || null;
+      // Comedor del plato elegido (un usuario sin comedor puede pedir en cualquiera); si no viene, el del usuario
+      const plantaId = pedidoSeleccionado?.plantaId || usuarioData?.plantaId || user?.plantaId || null;
       const centroDeCostoId = usuarioData?.centroCostoId || user?.centroCostoId || null;
       const proyectoId = usuarioData?.proyectoId || user?.proyectoId || null;
       const jerarquiaId = usuarioData?.jerarquiaId || user?.jerarquiaId || null;

@@ -1007,15 +1007,8 @@ const Usuarios = () => {
       }
     }
 
-    // Validar planta (solo si hay más de una opción disponible)
-    if (plantas.length > 1) {
-      // Convertir a string para comparación consistente
-      const plantaValue = String(datos.planta_id || '').trim();
-      if (!plantaValue || plantaValue === '' || plantaValue === '0' || plantaValue === 'null' || plantaValue === 'undefined') {
-        errores.push('La planta es requerida');
-        if (!primerCampoConError) primerCampoConError = 'planta_id';
-      }
-    }
+    // Comedor (planta): opcional. Sin comedor, el usuario ve en la web el menú de todos los comedores
+    // y en el tótem el del comedor marcado como tótem.
 
     // Validar centro de costo (solo si hay más de una opción disponible)
     // Si hay un solo centro de costo, no validar porque se asignará automáticamente
@@ -1230,7 +1223,7 @@ const Usuarios = () => {
       if (plantaFormValue && plantaFormValue !== '' && plantaFormValue !== '0' && plantaFormValue !== 'null' && plantaFormValue !== 'undefined') {
         datosActualizados.planta_id = plantaFormValue;
       } else {
-        // Si no hay valor válido, dejar vacío para que la validación lo detecte
+        // Sin comedor (opcional)
         datosActualizados.planta_id = '';
       }
     }
@@ -1310,17 +1303,7 @@ const Usuarios = () => {
         setIsLoading(false);
         return;
       }
-      if (plantas.length > 1 && (!plantaId || isNaN(plantaId) || plantaId <= 0)) {
-        Swal.fire(configurarSwal({
-          title: 'Error de validación',
-          text: 'El comedor es requerido. Por favor, seleccione un comedor.',
-          icon: 'error',
-          confirmButtonText: 'Aceptar',
-          confirmButtonColor: '#F34949',
-        }));
-        setIsLoading(false);
-        return;
-      }
+      // Comedor: opcional (plantaId null = sin comedor)
       if (centrosDeCosto.length > 1 && (!centroCostoId || isNaN(centroCostoId) || centroCostoId <= 0)) {
         Swal.fire(configurarSwal({
           title: 'Error de validación',
@@ -2295,7 +2278,7 @@ const Usuarios = () => {
                     <div className="col-md-4">
                       <div className="form-group">
                         <label htmlFor="planta_id">
-                          Comedor <span style={{ color: '#F34949' }}>*</span>
+                          Comedor
                         </label>
                         <select
                           className="form-control"
@@ -2304,7 +2287,6 @@ const Usuarios = () => {
                           value={formData.planta_id || ''}
                           onChange={handleInputChange}
                           disabled={plantas.length <= 1}
-                          required
                           style={plantas.length <= 1 ? {
                             backgroundColor: '#e9ecef',
                             cursor: 'not-allowed',
@@ -2319,7 +2301,8 @@ const Usuarios = () => {
                             </option>
                           ) : (
                             <>
-                              {!usuarioEditando && <option value="">Seleccionar comedor</option>}
+                              {/* Comedor opcional: sin comedor ve en la web el menú de todos los comedores */}
+                              <option value="">Sin comedor</option>
                               {plantas.map((planta) => (
                                 <option key={planta.id} value={String(planta.id)}>
                                   {planta.nombre || planta.descripcion}
@@ -2332,6 +2315,12 @@ const Usuarios = () => {
                           <small className="form-text text-muted" style={{ fontSize: '0.85rem', marginTop: '0.25rem', display: 'flex', alignItems: 'center' }}>
                             <i className="fa fa-info-circle mr-1"></i>
                             Solo hay una opción disponible
+                          </small>
+                        )}
+                        {plantas.length > 1 && !formData.planta_id && (
+                          <small className="form-text text-muted" style={{ fontSize: '0.85rem', marginTop: '0.25rem', display: 'flex', alignItems: 'center' }}>
+                            <i className="fa fa-info-circle mr-1"></i>
+                            Sin comedor: verá el menú de todos los comedores
                           </small>
                         )}
                       </div>
