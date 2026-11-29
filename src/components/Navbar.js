@@ -200,13 +200,16 @@ const Navbar = memo(() => {
             </Link>
           </li>
 
-          {role === 'Cocina' && (
+          {/* Platos y Menú del día: Cocina y Admin. Despacho: solo Cocina */}
+          {(role === 'Cocina' || role === 'Admin') && (
             <>
-              <li className="nav-item active" role="none">
-                <Link className="nav-link" to="/despacho" aria-label="Despacho de plato" role="menuitem">
-                  <i className="fa fa-edit mr-2" aria-hidden="true"></i> Despacho de plato
-                </Link>
-              </li>
+              {role === 'Cocina' && (
+                <li className="nav-item active" role="none">
+                  <Link className="nav-link" to="/despacho" aria-label="Despacho de plato" role="menuitem">
+                    <i className="fa fa-edit mr-2" aria-hidden="true"></i> Despacho de plato
+                  </Link>
+                </li>
+              )}
               <li className="nav-item dropdown" role="none">
                 <button
                   type="button"
@@ -466,19 +469,22 @@ const Navbar = memo(() => {
             </Link>
           </li>
 
-          {role === 'Cocina' && (
+          {/* Platos y Menú del día: Cocina y Admin. Despacho: solo Cocina */}
+          {(role === 'Cocina' || role === 'Admin') && (
             <>
-              <li className="nav-item active" role="none">
-                <Link 
-                  className="nav-link" 
-                  to="/despacho" 
-                  aria-label="Despacho de plato" 
-                  role="menuitem"
-                  onClick={() => setIsMobileMenuOpen(false)}
-                >
-                  <i className="fa fa-edit mr-2" aria-hidden="true"></i> Despacho de plato
-                </Link>
-              </li>
+              {role === 'Cocina' && (
+                <li className="nav-item active" role="none">
+                  <Link
+                    className="nav-link"
+                    to="/despacho"
+                    aria-label="Despacho de plato"
+                    role="menuitem"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                  >
+                    <i className="fa fa-edit mr-2" aria-hidden="true"></i> Despacho de plato
+                  </Link>
+                </li>
+              )}
               <li className="nav-item dropdown" role="none">
                 <button
                   type="button"

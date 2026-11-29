@@ -170,7 +170,7 @@ function App() {
                 <Route
                   path="/plato"
                   element={
-                    <PrivateRoute allowedRoles={['Cocina']}>
+                    <PrivateRoute allowedRoles={['Cocina', 'Admin']}>
                       <Layout>
                         <Plato />
                       </Layout>
@@ -180,7 +180,7 @@ function App() {
                 <Route
                   path="/menudeldia"
                   element={
-                    <PrivateRoute allowedRoles={['Cocina']}>
+                    <PrivateRoute allowedRoles={['Cocina', 'Admin']}>
                       <Layout>
                         <MenuDelDia />
                       </Layout>
