@@ -72,6 +72,20 @@ export const plantasService = {
   },
 
   /**
+   * Obtiene el comedor marcado como tótem ({ Id, Nombre, Descripcion }), o null si no hay ninguno (404).
+   */
+  getComedorTotem: async () => {
+    const baseUrl = getApiBaseUrl();
+    try {
+      const response = await api.get(`${baseUrl}/api/planta/totem`);
+      return response.data || null;
+    } catch (error) {
+      if (error.response?.status === 404) return null;
+      throw error;
+    }
+  },
+
+  /**
    * Crea una nueva planta
    */
   crearPlanta: async (plantaData) => {
@@ -101,6 +115,8 @@ export const plantasService = {
       id: id,
       nombre: plantaData.nombre || '',
       descripcion: plantaData.descripcion || null,
+      // Comedor del tótem (único): si se envía true, el backend se lo quita al comedor que lo tenía
+      es_totem: plantaData.es_totem === true,
     };
     const response = await api.put(url, dataToSend, {
       headers: {

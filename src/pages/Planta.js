@@ -30,6 +30,7 @@ const MANUAL_PLANTAS = [
     body: [
       ['Nombre', 'Nombre del comedor'],
       ['Descripción', 'Texto libre opcional'],
+      ['Comedor del tótem', 'Si está activado, la pantalla del tótem muestra el menú cargado para este comedor. Solo un comedor puede serlo.'],
     ],
   },
   { tipo: 'subtitulo', texto: 'Dónde se usa' },
@@ -49,6 +50,8 @@ const MANUAL_PLANTAS = [
       'Agregar: botón "+ Agregar" arriba del listado.',
       'Editar / Dar de baja / Activar: íconos en la fila.',
       'El comedor "predeterminado" se marca desde el listado con el botón de estrella, no desde el formulario.',
+      'El comedor del tótem se marca desde el formulario con el switch "Comedor del tótem". Si otro comedor ya lo era, se le quita automáticamente (se pide confirmación). En el listado se identifica con la etiqueta "Tótem".',
+      'Si ningún comedor está marcado como tótem, el tótem muestra el menú del comedor de cada usuario.',
     ],
   },
 ];
@@ -76,6 +79,7 @@ const Planta = () => {
     id: null,
     nombre: '',
     descripcion: '',
+    es_totem: false,
   });
 
   // SmartTime: si está habilitado, se muestra campo por defecto y opción de establecerlo (validado al entrar)
@@ -117,8 +121,9 @@ const Planta = () => {
         activo: planta.Deletemark !== undefined ? !planta.Deletemark : (planta.activo !== undefined ? planta.activo : true),
         Deletemark: planta.Deletemark,
         is_default: planta.Is_default === 1 || planta.Is_default === true || planta.is_default === 1 || planta.is_default === true || planta.IsDefault === 1 || planta.IsDefault === true,
+        es_totem: planta.EsTotem === true || planta.es_totem === true,
       }));
-      
+
       const totalItemsBackend = data.totalItems ?? data.totalCount ?? plantasNormalizadas.length;
       const totalPagesBackend = data.totalPages ?? (Math.ceil(Number(totalItemsBackend) / pageSize) || 1);
       
@@ -208,6 +213,29 @@ const Planta = () => {
       return;
     }
 
+    // Comedor del tótem: es único. Si otro comedor ya lo es, se avisa que se le va a quitar.
+    if (formData.es_totem) {
+      try {
+        const totemActual = await plantasService.getComedorTotem();
+        const idTotemActual = totemActual ? (totemActual.Id ?? totemActual.id) : null;
+        if (idTotemActual && String(idTotemActual) !== String(formData.id)) {
+          const confirmacion = await Swal.fire({
+            title: 'Comedor del tótem',
+            text: `El comedor "${totemActual.Nombre ?? totemActual.nombre}" es actualmente el del tótem. Si continúa, el tótem pasará a mostrar el menú de "${formData.nombre.trim()}".`,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: 'Continuar',
+            cancelButtonText: 'Cancelar',
+            confirmButtonColor: '#343A40',
+            cancelButtonColor: '#F34949',
+          });
+          if (!confirmacion.isConfirmed) return;
+        }
+      } catch (error) {
+        // Si no se pudo consultar, se guarda igual: el backend garantiza que quede un solo comedor tótem
+      }
+    }
+
     try {
       setIsLoading(true);
 
@@ -215,6 +243,7 @@ const Planta = () => {
         id: formData.id,
         nombre: formData.nombre.trim(),
         descripcion: formData.descripcion?.trim() || null,
+        es_totem: formData.es_totem === true,
       };
 
       if (plantaEditando) {
@@ -283,6 +312,7 @@ const Planta = () => {
       id: null,
       nombre: '',
       descripcion: '',
+      es_totem: false,
     });
     setVista('crear');
   };
@@ -314,6 +344,7 @@ const Planta = () => {
         id: plantaData.Id || plantaData.id || plantaId,
         nombre: plantaData.Nombre || plantaData.nombre || '',
         descripcion: plantaData.Descripcion || plantaData.descripcion || '',
+        es_totem: plantaData.EsTotem === true || plantaData.es_totem === true,
       });
       setVista('editar');
     } catch (error) {
@@ -338,6 +369,7 @@ const Planta = () => {
       id: null,
       nombre: '',
       descripcion: '',
+      es_totem: false,
     });
     setVista('lista');
   };
@@ -532,6 +564,58 @@ const Planta = () => {
                     </div>
                   </div>
                 </div>
+                <div className="row">
+                  <div className="col-md-6">
+                    <div className="form-group">
+                      <label htmlFor="es_totem" style={{ display: 'block' }}>Comedor del tótem</label>
+                      {/* Switch como botón (role="switch"): los estilos globales afectan a los input checkbox */}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                        <button
+                          type="button"
+                          id="es_totem"
+                          role="switch"
+                          aria-checked={formData.es_totem === true}
+                          onClick={() => setFormData((prev) => ({ ...prev, es_totem: !prev.es_totem }))}
+                          disabled={isLoading}
+                          title={formData.es_totem ? 'Desactivar como comedor del tótem' : 'Activar como comedor del tótem'}
+                          style={{
+                            position: 'relative',
+                            width: '46px',
+                            height: '24px',
+                            padding: 0,
+                            border: 'none',
+                            borderRadius: '12px',
+                            backgroundColor: formData.es_totem ? '#0097A7' : '#ced4da',
+                            cursor: isLoading ? 'not-allowed' : 'pointer',
+                            transition: 'background-color 0.2s',
+                            flexShrink: 0,
+                          }}
+                        >
+                          <span
+                            aria-hidden="true"
+                            style={{
+                              position: 'absolute',
+                              top: '3px',
+                              left: formData.es_totem ? '25px' : '3px',
+                              width: '18px',
+                              height: '18px',
+                              borderRadius: '50%',
+                              backgroundColor: 'white',
+                              boxShadow: '0 1px 2px rgba(0,0,0,0.3)',
+                              transition: 'left 0.2s',
+                            }}
+                          />
+                        </button>
+                        <span style={{ color: formData.es_totem ? '#0097A7' : '#6c757d', fontWeight: formData.es_totem ? 600 : 'normal' }}>
+                          {formData.es_totem ? 'Sí' : 'No'}
+                        </span>
+                      </div>
+                      <small style={{ color: '#6c757d', display: 'block', marginTop: '0.35rem' }}>
+                        El tótem muestra el menú cargado para este comedor. Solo un comedor puede ser el del tótem.
+                      </small>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -715,6 +799,11 @@ const Planta = () => {
                       </span>
                     )}
                     {nombre}
+                    {row.es_totem && (
+                      <span className="badge" style={{ backgroundColor: '#0097A7', color: 'white', fontSize: '0.7rem', fontWeight: 'normal', padding: '0.2rem 0.4rem' }} title="El tótem muestra el menú de este comedor">
+                        <i className="fa fa-desktop mr-1" aria-hidden="true"></i>Tótem
+                      </span>
+                    )}
                   </span>
                 );
               },
