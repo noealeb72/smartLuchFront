@@ -125,7 +125,10 @@ export const AuthProvider = ({ children }) => {
       const ok = response.Ok || response.ok || response.success;
       if (ok !== true) {
         const mensaje = response.Mensaje || response.mensaje || response.message || 'Usuario o contraseña incorrectos';
-        throw new Error(mensaje);
+        const err = new Error(mensaje);
+        // Rechazo por licencia (usuarios excedidos / MAC no coincide): el Login muestra un cartel de Warning
+        err.codigoLicencia = response.codigoLicencia || response.CodigoLicencia || null;
+        throw err;
       }
 
       // Obtener el token
@@ -192,6 +195,8 @@ export const AuthProvider = ({ children }) => {
         activo: response.Activo || response.activo || true,
         role: jerarquia, // Para compatibilidad con código existente
         requiereCambioClave,
+        // Admin que ingresa con usuarios activos por encima de la licencia (el Login muestra el aviso)
+        advertenciaLicencia: response.advertenciaLicencia || response.AdvertenciaLicencia || null,
       };
 
       // Al loguearse: mostrar en consola los datos del usuario cargados

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import Swal from 'sweetalert2';
 import { useAuth } from '../contexts/AuthContext';
 import { useConfig } from '../contexts/ConfigContext';
 import Logo from '../components/Logo';
@@ -56,7 +57,7 @@ const Login = () => {
       // Obtener el rol usando la función centralizada
       const userRole = user.role || user.jerarquia_nombre;
       // Decidir ruta según rol
-      const rutaDestino = userRole === 'Cocina' ? '/despacho' : '/';
+      const rutaDestino = user.advertenciaLicencia ? '/usuarios' : (userRole === 'Cocina' ? '/despacho' : '/');
       navigate(rutaDestino, { replace: true });
     }
     // Solo necesitamos estas propiedades específicas, no el objeto completo para evitar re-renders innecesarios
@@ -89,8 +90,32 @@ const Login = () => {
       
       const userRole = userData?.role || userData?.jerarquia_nombre || userData?.jerarquia;
       const rutaDestino = userRole === 'Cocina' ? '/despacho' : '/';
+
+      // Admin con usuarios excedidos: se avisa y se lo lleva a Usuarios para dar de baja a los sobrantes
+      if (userData?.advertenciaLicencia) {
+        setIsLoading(false);
+        await Swal.fire({
+          title: 'Atención',
+          text: userData.advertenciaLicencia,
+          icon: 'warning',
+          confirmButtonText: 'Ir a Usuarios',
+          confirmButtonColor: '#F34949',
+          allowOutsideClick: false,
+          didOpen: (popup) => {
+            const ocultar = (el) => { el.style.cssText = 'display:none!important;visibility:hidden!important;height:0!important;overflow:hidden!important;'; };
+            const ocultarCampos = () => popup
+              .querySelectorAll('input, textarea, select, label, .swal2-input, .swal2-select, .swal2-textarea, .swal2-file, .swal2-file-label')
+              .forEach(ocultar);
+            ocultarCampos();
+            setTimeout(ocultarCampos, 10);
+          },
+        });
+      }
+
       // Si debe cambiar clave, ir directo a la página de cambio de contraseña (no popup)
-      const rutaFinal = userData?.requiereCambioClave ? '/cambiar-contrasena' : rutaDestino;
+      const rutaFinal = userData?.requiereCambioClave
+        ? '/cambiar-contrasena'
+        : (userData?.advertenciaLicencia ? '/usuarios' : rutaDestino);
 
       // Prefetch según destino: cocinero → lista Despacho (para mostrar rápido); resto → inicio Index (solo si no va a cambiar clave)
       if (userData && userData.id && !userData.requiereCambioClave) {
@@ -122,6 +147,30 @@ const Login = () => {
     } catch (error) {
       setIsLoading(false);
       const message = error.message || 'Error de comunicación con el servidor';
+
+      // Control de licencia: cartel de Warning en lugar del mensaje en rojo
+      if (error.codigoLicencia) {
+        setPassword('');
+        await Swal.fire({
+          title: 'Atención',
+          text: message,
+          icon: 'warning',
+          confirmButtonText: 'Aceptar',
+          confirmButtonColor: '#F34949',
+          allowOutsideClick: false,
+          // Algunos estilos globales muestran los inputs ocultos de SweetAlert: se ocultan (mismo criterio que CambiarContraseña)
+          didOpen: (popup) => {
+            const ocultar = (el) => { el.style.cssText = 'display:none!important;visibility:hidden!important;height:0!important;overflow:hidden!important;'; };
+            const ocultarCampos = () => popup
+              .querySelectorAll('input, textarea, select, label, .swal2-input, .swal2-select, .swal2-textarea, .swal2-file, .swal2-file-label')
+              .forEach(ocultar);
+            ocultarCampos();
+            setTimeout(ocultarCampos, 10);
+          },
+        });
+        return;
+      }
+
       setErrorMsg(message);
       setShowError(true);
       // Si el usuario no puede iniciar sesión o está bloqueado, borrar usuario y contraseña
