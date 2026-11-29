@@ -1,5 +1,5 @@
 // src/pages/Plato.js
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useLayoutEffect } from 'react';
 import { platosService } from '../services/platosService';
 import { catalogosService } from '../services/catalogosService';
 import { getApiBaseUrl } from '../services/configService';
@@ -7,8 +7,8 @@ import Swal from 'sweetalert2';
 import AgregarButton from '../components/AgregarButton';
 import Buscador from '../components/Buscador';
 import DataTable from '../components/DataTable';
-import BotonAyuda from '../components/BotonAyuda';
 import SelectorRegistros from '../components/SelectorRegistros';
+import BotonAyuda from '../components/BotonAyuda';
 import { usePaginacion } from '../hooks/usePaginacion';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
@@ -16,7 +16,40 @@ import { addPdfReportHeader } from '../utils/pdfReportHeader';
 import ExcelJS from 'exceljs';
 import { addExcelReportHeader } from '../utils/excelReportHeader';
 import { formatearImporte } from '../utils/formatearImporte';
+import { useAuth } from '../contexts/AuthContext';
+import { useDashboard } from '../contexts/DashboardContext';
 import './Usuarios.css';
+
+// Imagen que se muestra cuando un plato no tiene foto (o la foto no se puede cargar)
+const LOGO_SIN_FOTO = '/Views/img/logo-preview.png';
+
+/**
+ * Logo circular que llena todo el círculo (sin bordes blancos). logo-preview.png es de 318x270 px con
+ * el círculo rojo de 204 px de diámetro centrado en (158.5, 142.5): se usa como fondo escalado y
+ * desplazado para que ese círculo ocupe el cuadro completo (con un leve sobre-zoom para no ver el borde).
+ */
+const LogoSinFoto = ({ tamano = 50, style }) => {
+  const k = (tamano * 1.04) / 204;
+  return (
+    <div
+      role="img"
+      aria-label="Sin foto"
+      title="Sin foto"
+      style={{
+        width: `${tamano}px`,
+        height: `${tamano}px`,
+        borderRadius: '50%',
+        backgroundColor: '#F34949',
+        backgroundImage: `url(${LOGO_SIN_FOTO})`,
+        backgroundRepeat: 'no-repeat',
+        backgroundSize: `${318 * k}px ${270 * k}px`,
+        backgroundPosition: `${tamano / 2 - 158.5 * k}px ${tamano / 2 - 142.5 * k}px`,
+        flexShrink: 0,
+        ...style,
+      }}
+    />
+  );
+};
 
 const MANUAL_PLATOS = [
   {
@@ -46,6 +79,13 @@ const MANUAL_PLATOS = [
       'Los pedidos siempre cobran el Importe Costo de Venta salvo que alguna regla activa en ' +
       'Configuración → Reglas de Bonificación le aplique un descuento a ese pedido puntual.',
   },
+  {
+    tipo: 'parrafo',
+    texto:
+      'Costo de Venta y Costo Interno van juntos: si se carga uno, el otro es obligatorio. Se pueden ' +
+      'dejar los dos vacíos. El listado tiene dos solapas: "Con precios" (los dos cargados) y ' +
+      '"Sin precios" (sin precios cargados).',
+  },
   { tipo: 'subtitulo', texto: 'Cómo administrar' },
   {
     tipo: 'lista',
@@ -64,6 +104,15 @@ const Plato = () => {
   const [platoEditando, setPlatoEditando] = useState(null);
   const [filtro, setFiltro] = useState('');
   const [filtroActivo, setFiltroActivo] = useState('activo'); // 'activo', 'inactivo', 'todos'
+  // Cocina no ve ni carga Costo de Venta / Costo Interno (los administra el Administrador). La API tampoco se los envía.
+  const { getCurrentRole } = useAuth();
+  const { usuarioData } = useDashboard();
+  const esCocina = (getCurrentRole(usuarioData) || '') === 'Cocina';
+
+  // Solapas: 'con' = con Costo de Venta y Costo Interno; 'sin' = sin precios cargados
+  const [solapaPrecio, setSolapaPrecio] = useState('con');
+  // Cantidad de registros de cada solapa (con el mismo Estado y búsqueda que el listado)
+  const [cantidadesSolapa, setCantidadesSolapa] = useState({ con: null, sin: null });
   const [vista, setVista] = useState('lista'); // 'lista' | 'editar' | 'crear'
   const [planesNutricionales, setPlanesNutricionales] = useState([]);
 
@@ -86,13 +135,62 @@ const Plato = () => {
   // Paginación
   const {
     currentPage, setCurrentPage,
-    pageSize, setPageSize,
     totalPages, setTotalPages,
     totalItems, setTotalItems,
-    opcionesPageSize,
     handlePageChange,
   } = usePaginacion(5);
   const [isServerSidePagination, setIsServerSidePagination] = useState(false);
+
+  // Registros por página según el alto de la ventana: se muestran las filas que entran sin scroll vertical,
+  // con la paginación a la vista debajo de la tabla. (No se usa el pageSize de usePaginacion porque lo
+  // redondea a 5/10/25/50.)
+  const [pageSizeAuto, setPageSizeAuto] = useState(5);
+  // Cantidad elegida en el combo "Registros a mostrar" (null = la que entra en la pantalla)
+  const [pageSizeElegido, setPageSizeElegido] = useState(null);
+  const pageSize = pageSizeElegido ?? pageSizeAuto;
+  const tablaRef = useRef(null);
+
+  const calcularFilasVisibles = useCallback(() => {
+    const contenedor = tablaRef.current;
+    if (!contenedor) return;
+    const footer = document.querySelector('.layout-container > footer');
+    const altoFooter = footer ? footer.offsetHeight : 0;
+    const altoEncabezado = contenedor.querySelector('thead')?.offsetHeight || 45;
+    // Alto de fila: el mayor de las filas visibles (algunas pueden ocupar dos líneas); si no hay filas, un valor típico con foto
+    const filas = Array.from(contenedor.querySelectorAll('tbody tr'));
+    const altoFila = filas.length > 0 ? Math.max(...filas.map((f) => f.offsetHeight || 0)) || 60 : 60;
+    const altoPaginacion = 80; // barra de paginación: combo "Registros a mostrar" + "Mostrando X a Y" + botones (con sus márgenes)
+    const margenInferior = 16 + 8; // padding de layout-content + respiro
+    const topTabla = contenedor.getBoundingClientRect().top + window.scrollY;
+    const disponible = window.innerHeight - topTabla - altoFooter - altoEncabezado - altoPaginacion - margenInferior;
+    const cantidad = Math.max(1, Math.floor(disponible / altoFila));
+    setPageSizeAuto((prev) => (prev === cantidad ? prev : cantidad));
+  }, []);
+
+  // Recalcular al cambiar el tamaño de la ventana
+  useEffect(() => {
+    let timer = null;
+    const onResize = () => {
+      clearTimeout(timer);
+      timer = setTimeout(calcularFilasVisibles, 150);
+    };
+    window.addEventListener('resize', onResize);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('resize', onResize);
+    };
+  }, [calcularFilasVisibles]);
+
+  // Recalcular cuando la tabla ya está dibujada (se mide el alto real de encabezado y filas)
+  useLayoutEffect(() => {
+    if (!isLoading) calcularFilasVisibles();
+  }, [platos, isLoading, vista, calcularFilasVisibles]);
+
+  // Al cambiar la cantidad por página, volver a la página 1
+  useEffect(() => {
+    setCurrentPage(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pageSize]);
 
   // Form
   const [formData, setFormData] = useState({
@@ -188,7 +286,19 @@ const Plato = () => {
         // 'activo' -> true, 'inactivo' -> false, 'todos' -> null
         const soloActivos = filtroActivo === 'activo' ? true : filtroActivo === 'inactivo' ? false : null;
         // Pasar el parámetro activo al backend
-        const data = await platosService.obtenerPlatosLista(page, pageSize, searchTerm, soloActivos);
+        // Cocina: sin solapas por precio (lista todos)
+        const data = await platosService.obtenerPlatosLista(page, pageSize, searchTerm, soloActivos, esCocina ? null : solapaPrecio === 'con');
+
+        // Cantidad de la otra solapa (pageSize 1: solo interesa totalItems). La de la solapa activa sale de esta respuesta.
+        const otraSolapa = solapaPrecio === 'con' ? 'sin' : 'con';
+        const totalActiva = Array.isArray(data) ? data.length : (data.totalItems ?? data.TotalItems ?? data.total ?? 0);
+        if (!esCocina) platosService
+          .obtenerPlatosLista(1, 1, searchTerm, soloActivos, otraSolapa === 'con')
+          .then((otra) => {
+            const totalOtra = Array.isArray(otra) ? otra.length : (otra.totalItems ?? otra.TotalItems ?? otra.total ?? 0);
+            setCantidadesSolapa({ [solapaPrecio]: totalActiva, [otraSolapa]: totalOtra });
+          })
+          .catch(() => setCantidadesSolapa((prev) => ({ ...prev, [solapaPrecio]: totalActiva })));
 
         // Verificar si el backend devuelve datos paginados o todos los datos
         let items = [];
@@ -244,7 +354,7 @@ const Plato = () => {
         setIsLoading(false);
       }
     },
-    [pageSize, filtroActivo]
+    [pageSize, filtroActivo, solapaPrecio, esCocina]
   );
 
   useEffect(() => {
@@ -253,7 +363,7 @@ const Plato = () => {
 
   useEffect(() => {
     cargarPlatos(currentPage, filtro);
-  }, [currentPage, filtro, filtroActivo, cargarPlatos]);
+  }, [currentPage, filtro, filtroActivo, solapaPrecio, cargarPlatos]);
 
   // Auto-seleccionar plan nutricional si hay solo uno disponible
   useEffect(() => {
@@ -406,6 +516,16 @@ const Plato = () => {
       const costoProveedorNum = parseFloat(formData.costoProveedor);
       if (isNaN(costoProveedorNum)) addError('El costo de proveedor debe ser un número válido', 'costoProveedor');
       else if (costoProveedorNum < 0) addError('El costo de proveedor no puede ser negativo', 'costoProveedor');
+    }
+
+    // Costo de Venta y Costo Interno van juntos: si se carga uno, el otro es obligatorio.
+    // Se puede dejar los dos vacíos (el plato queda en la solapa "Sin precios").
+    const tieneVenta = parseFloat(formData.costo) > 0;
+    const tieneInterno = parseFloat(formData.costoProveedor) > 0;
+    if (tieneVenta && !tieneInterno) {
+      addError('Si carga el Costo de Venta también debe cargar el Costo Interno (o dejar los dos vacíos)', 'costoProveedor');
+    } else if (tieneInterno && !tieneVenta) {
+      addError('Si carga el Costo Interno también debe cargar el Costo de Venta (o dejar los dos vacíos)', 'costo');
     }
 
     // Validar plan nutricional
@@ -1039,7 +1159,7 @@ const Plato = () => {
         incluirCodigo: cols.codigo || false,
         incluirDescripcion: cols.descripcion || false,
         incluirPlanNutricional: cols.plannutricional || false,
-        incluirImporte: cols.importe || false,
+        incluirImporte: !esCocina && (cols.importe || false),
         incluirPresentacion: cols.presentacion || false,
         incluirIngredientes: cols.ingredientes || false,
         incluirEstado: cols.estado || false,
@@ -1170,7 +1290,7 @@ const Plato = () => {
         incluirCodigo: cols.codigo || false,
         incluirDescripcion: cols.descripcion || false,
         incluirPlanNutricional: cols.plannutricional || false,
-        incluirImporte: cols.importe || false,
+        incluirImporte: !esCocina && (cols.importe || false),
         incluirPresentacion: cols.presentacion || false,
         incluirIngredientes: cols.ingredientes || false,
         incluirEstado: cols.estado || false,
@@ -1393,32 +1513,32 @@ const Plato = () => {
             boxSizing: 'border-box',
           }}
         >
-          {/* Botón Agregar */}
-          <div style={{ marginBottom: '1rem' }}>
-            <AgregarButton onClick={handleCrearPlato} />
-          </div>
-
-          {/* Buscador + export */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8.0rem',
-              marginBottom: '1rem',
-              flexWrap: 'nowrap',
-            }}
-          >
-            <div style={{ flex: '1', minWidth: '200px', maxWidth: '100%' }}>
+          {/* Botón Agregar + Imprimir */}
+          {/* Mismo tamaño y forma que AgregarButton (btn estándar con ícono + texto, dentro de un div mb-3) */}
+          {/* Buscador a la izquierda (ocupa el espacio libre) y Agregar / Imprimir / Estado a la derecha, en la misma línea */}
+          <div style={{ marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <div style={{ flex: '1', minWidth: '200px', marginRight: '1rem' }}>
               <Buscador
                 filtro={filtro}
                 setFiltro={handleFiltroChange}
                 placeholder="Filtrar por código, descripción..."
               />
             </div>
-
-            <div style={{ display: 'flex', gap: '5.0rem', alignItems: 'center', flexShrink: 0, flexWrap: 'nowrap' }}>
-              {/* Filtro de platos activos/inactivos */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', flexShrink: 0 }}>
+            <AgregarButton onClick={handleCrearPlato} />
+            <div className="mb-3">
+              <button
+                type="button"
+                className="btn"
+                onClick={() => setMostrarModalImpresion(true)}
+                disabled={platos.length === 0}
+                title="Opciones de impresión"
+                style={{ backgroundColor: '#007bff', borderColor: '#007bff', color: 'white' }}
+              >
+                <i className="fa fa-print mr-2" aria-hidden="true"></i>Imprimir
+              </button>
+            </div>
+            {/* Filtro de platos activos/inactivos (al lado de Imprimir; mismo alto que los botones) */}
+            <div className="mb-3" style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', flexShrink: 0, marginLeft: '0.5rem', marginRight: '3rem' }}>
                 <label style={{
                   margin: 0,
                   fontSize: '0.875rem',
@@ -1452,34 +1572,61 @@ const Plato = () => {
                   <option value="activo">Activos</option>
                   <option value="inactivo">Inactivos</option>
                 </select>
-              </div>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => setMostrarModalImpresion(true)}
-                disabled={platos.length === 0}
-                title="Opciones de impresión"
-                style={{
-                  backgroundColor: '#007bff',
-                  borderColor: '#007bff',
-                  color: 'white',
-                  padding: '0.375rem 0.5rem',
-                  width: '36px',
-                  height: '38px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: '1rem',
-                }}
-              >
-                <i className="fa fa-print" aria-hidden="true"></i>
-              </button>
             </div>
           </div>
 
-          <SelectorRegistros pageSize={pageSize} opciones={opcionesPageSize} onChange={setPageSize} />
+          {/* Solapas: platos con precios (Costo de Venta + Costo Interno) / sin precios. Cocina no las ve. */}
+          {!esCocina && (
+          <div
+            role="tablist"
+            aria-label="Platos según precios"
+            style={{
+              display: 'flex',
+              gap: '0.25rem',
+              borderBottom: '3px solid #F34949',
+              marginBottom: '1rem',
+            }}
+          >
+            {[
+              { id: 'con', texto: 'Con precios', icono: 'fa-tags', titulo: 'Platos con Costo de Venta y Costo Interno' },
+              { id: 'sin', texto: 'Sin precios', icono: 'fa-tag', titulo: 'Platos sin Costo de Venta ni Costo Interno' },
+            ].map((solapa) => {
+              const activa = solapaPrecio === solapa.id;
+              return (
+                <button
+                  key={solapa.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={activa}
+                  title={solapa.titulo}
+                  onClick={() => {
+                    if (activa) return;
+                    setSolapaPrecio(solapa.id);
+                    setCurrentPage(1);
+                  }}
+                  style={{
+                    padding: '0.55rem 1.5rem',
+                    border: 'none',
+                    borderRadius: '10px 10px 0 0',
+                    backgroundColor: activa ? '#F34949' : '#e9ecef',
+                    color: activa ? 'white' : '#495057',
+                    fontWeight: activa ? 600 : 'normal',
+                    fontSize: '0.9rem',
+                    cursor: activa ? 'default' : 'pointer',
+                    transition: 'background-color 0.15s',
+                  }}
+                >
+                  <i className={`fa ${solapa.icono} mr-2`} aria-hidden="true"></i>
+                  {solapa.texto}
+                  {cantidadesSolapa[solapa.id] != null && ` (${cantidadesSolapa[solapa.id]})`}
+                </button>
+              );
+            })}
+          </div>
+          )}
 
-          {/* Tabla */}
+          {/* Tabla (la cantidad de filas por página se ajusta al alto de la ventana; la paginación queda debajo) */}
+          <div ref={tablaRef}>
           <DataTable
             columns={[
               {
@@ -1580,12 +1727,13 @@ const Plato = () => {
                             width: '50px',
                             height: '50px',
                             objectFit: 'cover',
-                            borderRadius: '0.25rem',
-                            border: '1px solid #dee2e6',
+                            borderRadius: '50%', // foto circular, sin borde: la foto llena todo el círculo
                             cursor: 'pointer',
                             transition: 'opacity 0.2s',
                           }}
-                          onClick={() => {
+                          onClick={(e) => {
+                            // Si se está mostrando el logo porque la foto no cargó, no se amplía
+                            if (e.currentTarget.dataset.fallback) return;
                             const titulo = row.descripcion || row.Descripcion || 'Imagen del plato';
                             const tituloEsc = (titulo || '').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
                             const urlEsc = fotoUrl.replace(/"/g, '&quot;');
@@ -1612,61 +1760,22 @@ const Plato = () => {
                             e.target.style.opacity = '1';
                           }}
                           onError={(e) => {
-                            // Si la imagen falla al cargar, mostrar el fallback
+                            // Si la foto no carga, ocultarla y mostrar el logo circular
+                            e.target.dataset.fallback = '1';
                             e.target.style.display = 'none';
-                            const parent = e.target.parentElement;
-                            if (parent) {
-                              const fallback = parent.querySelector('.sin-foto-fallback');
-                              if (fallback) {
-                                fallback.style.display = 'inline-flex';
-                              }
-                            }
-                          }}
-                          onLoad={(e) => {
-                            // Si la imagen carga correctamente, ocultar el fallback
-                            const parent = e.target.parentElement;
-                            if (parent) {
-                              const fallback = parent.querySelector('.sin-foto-fallback');
-                              if (fallback) {
-                                fallback.style.display = 'none';
-                              }
-                            }
+                            const logo = e.target.parentElement?.querySelector('.logo-sin-foto');
+                            if (logo) logo.style.display = 'block';
                           }}
                         />
-                        <span
-                          className="sin-foto-fallback"
-                          style={{
-                            display: 'none',
-                            color: '#6c757d',
-                            fontStyle: 'italic',
-                            fontSize: '0.75rem',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                          }}
-                        >
-                          <i className="fa fa-image mr-1"></i>Sin foto
-                        </span>
+                        <div className="logo-sin-foto" style={{ display: 'none' }}>
+                          <LogoSinFoto />
+                        </div>
                       </div>
                     );
                   }
 
-                  // Si no hay foto, mostrar el mensaje "Sin foto"
-                  return (
-                    <div
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        width: '50px',
-                        height: '50px',
-                        color: '#6c757d',
-                        fontStyle: 'italic',
-                        fontSize: '0.75rem',
-                      }}
-                    >
-                      <i className="fa fa-image mr-1"></i>Sin foto
-                    </div>
-                  );
+                  // Si no hay foto, mostrar el logo circular
+                  return <LogoSinFoto />;
                 },
               },
               {
@@ -1739,7 +1848,7 @@ const Plato = () => {
                   return formatearImporte(costoProveedor);
                 },
               },
-            ]}
+            ].filter((col) => !esCocina || (col.key !== 'costo' && col.key !== 'costoProveedor'))}
             data={platos}
             isLoading={isLoading}
             emptyMessage={
@@ -1860,8 +1969,19 @@ const Plato = () => {
               onPageChange: handlePageChange
             } : {})}
             enablePagination={true}
+            alwaysShowPagination={true}
             pageSize={pageSize}
+            // Registros a mostrar (izquierda) y "Mostrando X a Y" a su lado: por defecto los que entran en la pantalla
+            paginacionIzquierda={
+              <SelectorRegistros
+                className="d-flex align-items-center"
+                pageSize={pageSize}
+                opciones={[...new Set([pageSizeAuto, 5, 10, 25, 50, totalItems].filter((n) => n > 0 && n <= Math.max(totalItems, pageSizeAuto)))].sort((a, b) => a - b)}
+                onChange={(n) => setPageSizeElegido(n === pageSizeAuto ? null : n)}
+              />
+            }
           />
+          </div>
         </div>
 
         {/* Modal de opciones de impresión */}
@@ -1935,7 +2055,7 @@ const Plato = () => {
                     justifyContent: 'start',
                   }}
                 >
-                  {Object.keys(columnasSeleccionadas).map((columna) => {
+                  {Object.keys(columnasSeleccionadas).filter((columna) => !esCocina || columna !== 'importe').map((columna) => {
                     const labels = {
                       codigo: 'Código',
                       descripcion: 'Descripción',
@@ -2306,7 +2426,8 @@ const Plato = () => {
                     </small>
                   </div>
                 </div>
-                <div className="col-md-3">
+                {/* Descripción: en Cocina usa parte del espacio de los precios (que no ve) */}
+                <div className={esCocina ? 'col-md-6' : 'col-md-3'}>
                   <div className="form-group" style={{ marginBottom: '0', display: 'flex', flexDirection: 'column', height: '100%' }}>
                     <label htmlFor="descripcion" style={{ marginBottom: '0.35rem', fontSize: '0.875rem', fontWeight: '500', height: '20px', display: 'flex', alignItems: 'center' }}>
                       Descripción <span style={{ color: '#F34949' }}>*</span>
@@ -2325,6 +2446,8 @@ const Plato = () => {
                     <div style={{ height: '18px', marginTop: '0.25rem' }}></div>
                   </div>
                 </div>
+                {/* Precios: Cocina no los ve ni los carga */}
+                {!esCocina && (<>
                 <div className="col-md-2">
                   <div className="form-group" style={{ marginBottom: '0', display: 'flex', flexDirection: 'column', height: '100%' }}>
                     <label htmlFor="costo" style={{ marginBottom: '0.35rem', fontSize: '0.875rem', fontWeight: '500', height: '20px', display: 'flex', alignItems: 'center' }}>
@@ -2366,6 +2489,7 @@ const Plato = () => {
                     <div style={{ height: '18px', marginTop: '0.25rem' }}></div>
                   </div>
                 </div>
+                </>)}
                 <div className="col-md-2">
                   <div className="form-group" style={{ marginBottom: '0', display: 'flex', flexDirection: 'column', height: '100%' }}>
                     <label htmlFor="Plannutricional_id" style={{ marginBottom: '0.35rem', fontSize: '0.875rem', fontWeight: '500', height: '20px', display: 'flex', alignItems: 'center' }}>

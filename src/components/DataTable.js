@@ -11,6 +11,8 @@ const DataTable = ({
   renderActions,
   pageSize = 10,
   enablePagination = true,
+  alwaysShowPagination = false, // Si es true, la barra de paginación se muestra aunque haya una sola página (con al menos un registro)
+  paginacionIzquierda = null, // Contenido opcional a la izquierda de "Mostrando X a Y" (ej. combo "Registros a mostrar")
   canDelete = null, // Función opcional para determinar si se puede eliminar una fila
   canEdit = null, // Función opcional para determinar si se puede editar una fila
   // Props para paginación del servidor
@@ -49,9 +51,11 @@ const DataTable = ({
   }, [data, currentPage, pageSize, enablePagination, isServerSidePagination]);
 
   const shouldShowPagination = enablePagination && (
-    isServerSidePagination 
-      ? (externalTotalPages > 1)
-      : (data && data.length > pageSize)
+    alwaysShowPagination
+      ? (isServerSidePagination ? (externalTotalItems || 0) > 0 : !!(data && data.length > 0))
+      : isServerSidePagination
+        ? (externalTotalPages > 1)
+        : (data && data.length > pageSize)
   );
 
   if (isLoading) {
@@ -250,7 +254,8 @@ const DataTable = ({
       {/* Paginación */}
       {shouldShowPagination && (
         <div className="d-flex justify-content-between align-items-center mt-3 mb-4">
-          <div>
+          <div className="d-flex align-items-center" style={{ gap: '1.5rem' }}>
+            {paginacionIzquierda}
             <span className="text-muted" style={{ fontSize: '0.9rem' }}>
               {isServerSidePagination ? (
                 <>Mostrando {((currentPage - 1) * pageSize) + 1} a {Math.min(currentPage * pageSize, externalTotalItems || 0)} de {externalTotalItems || 0} registros</>

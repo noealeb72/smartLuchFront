@@ -13,7 +13,8 @@ export const platosService = {
     pagina = 1,
     tamanioPagina = 10,
     textoBusqueda = '',
-    soloActivos = true
+    soloActivos = true,
+    conPrecio = null // true: con Costo de Venta e Interno; false: sin precios; null: todos
   ) => {
     const baseUrl = getApiBaseUrl();
 
@@ -22,6 +23,9 @@ export const platosService = {
       pageSize: tamanioPagina,
       activo: soloActivos,
     };
+    if (conPrecio === true || conPrecio === false) {
+      params.conPrecio = conPrecio;
+    }
 
     if (textoBusqueda && textoBusqueda.trim()) {
       params.search = textoBusqueda.trim();
