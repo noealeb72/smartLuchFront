@@ -72,6 +72,7 @@ const MANUAL_USUARIOS = [
     items: [
       'El usuario "root" no puede cambiar de jerarquía desde acá.',
       'Jerarquías protegidas (Admin, Cocina, Comensal, Gerencia) no se pueden borrar ni renombrar desde la pantalla de Jerarquías, y son las que determinan qué puede hacer cada usuario en el sistema.',
+      'Solo existe un administrador por defecto (usuario "admin"): no se puede modificar ni dar de baja, y no se pueden cargar más usuarios con jerarquía Admin. Para el resto del personal a cargo de la gestión, usá la jerarquía Gerencia.',
     ],
   },
   { tipo: 'subtitulo', texto: 'Cómo administrar' },
@@ -458,23 +459,19 @@ const Usuarios = () => {
     setVista('crear');
   };
 
-  // Determina si un usuario es el administrador (no se puede editar ni eliminar, solo ver en el listado)
-  // Jerarquías del backend: Admin, Cocina, Comensal, Gerencia (id 1-4)
+  // Determina si un usuario es el administrador principal (no se puede editar ni eliminar, solo ver en el listado).
+  // Es el único con perfil Admin: los demás usuarios con ese perfil (cargados antes) se pueden editar o dar de baja.
   const esUsuarioAdministrador = (usuario) => {
     if (!usuario) return false;
     const username = (usuario.username || usuario.Username || '').toString().trim().toLowerCase();
-    if (username === 'root' || username === 'admin') return true;
-    // Jerarquía como string (API envía nombre: "Admin", "Cocina", "Comensal", "Gerencia")
-    const jerarquiaStr = (usuario.jerarquia_nombre || usuario.jerarquiaNombre || usuario.jerarquia || usuario.Jerarquia || '');
-    if (typeof jerarquiaStr === 'string' && esJerarquiaAdmin(jerarquiaStr)) return true;
-    // Jerarquía como objeto anidado (ej. Jerarquia: { id, nombre: "Admin" })
-    const jerarquiaObj = usuario.Jerarquia || usuario.jerarquia;
-    if (jerarquiaObj && typeof jerarquiaObj === 'object') {
-      const nombre = jerarquiaObj.nombre || jerarquiaObj.Nombre || jerarquiaObj.descripcion || jerarquiaObj.Descripcion || '';
-      if (nombre && esJerarquiaAdmin(String(nombre))) return true;
-    }
-    return false;
+    return username === 'root' || username === 'admin';
   };
+
+  // Jerarquías que se pueden asignar en el formulario: el perfil Admin no se ofrece (solo hay un administrador
+  // por defecto). Se conserva únicamente si el usuario editado ya lo tenía, para que el select no quede vacío.
+  const jerarquiasSeleccionables = jerarquias.filter(
+    (j) => !esJerarquiaAdmin(j.nombre || j.descripcion) || String(j.id) === String(formData.jerarquia_id)
+  );
 
   // Obtiene el nombre de la jerarquía para mostrar (API puede enviar string u objeto anidado)
   const obtenerNombreJerarquia = (row) => {
@@ -2216,16 +2213,16 @@ const Usuarios = () => {
                             opacity: 0.7
                           } : {}}
                         >
-                          {jerarquias.length === 0 ? (
+                          {jerarquiasSeleccionables.length === 0 ? (
                             <option value="">Sin opciones disponibles</option>
-                          ) : jerarquias.length === 1 ? (
-                            <option value={String(jerarquias[0].id)}>
-                              {jerarquias[0].nombre || jerarquias[0].descripcion}
+                          ) : jerarquiasSeleccionables.length === 1 ? (
+                            <option value={String(jerarquiasSeleccionables[0].id)}>
+                              {jerarquiasSeleccionables[0].nombre || jerarquiasSeleccionables[0].descripcion}
                             </option>
                           ) : (
                             <>
                               {!usuarioEditando && <option value="">Seleccionar jerarquía</option>}
-                              {jerarquias.map((jer) => (
+                              {jerarquiasSeleccionables.map((jer) => (
                                 <option key={jer.id} value={String(jer.id)}>
                                   {jer.nombre || jer.descripcion}
                                 </option>
